@@ -1,15 +1,26 @@
 import streamlit as st
 import plotly.express as px
 import pandas as pd
-import numpy as np
 from dashboard.config import PLOTLY_TEMPLATE
+from dashboard.core import compute_rolling_sharpe
 
 
-def render(*, display_assets, selected_assets, selected_regime, futures_ts, cum_returns, start_dt, end_dt):
+def render(
+    *,
+    display_assets,
+    selected_assets,
+    selected_regime,
+    futures_ts,
+    cum_returns,
+    start_dt,
+    end_dt,
+    indicators=None,
+    yields_us=None,
+):
     """Render the Equities & Commodities tab contents."""
     st.subheader(f"Asset Class Performance ({selected_regime} View)")
     plot_assets = display_assets[selected_assets] if selected_assets else display_assets
-    if not plot_assets.empty:
+    if not plot_assets.empty and selected_regime == "All":
         plot_assets = plot_assets / plot_assets.iloc[0]
     fig_assets = px.line(
         plot_assets,
@@ -22,6 +33,11 @@ def render(*, display_assets, selected_assets, selected_regime, futures_ts, cum_
         legend=dict(orientation="h", y=-0.15),
     )
     st.plotly_chart(fig_assets, use_container_width=True)
+    if selected_regime != "All":
+        st.caption(
+            f"Compounded using daily returns strictly during **{selected_regime}** periods "
+            "(gaps indicate non-matching regimes)."
+        )
 
     # Futures Term Structure
     st.divider()
@@ -76,12 +92,29 @@ def render(*, display_assets, selected_assets, selected_regime, futures_ts, cum_
             key="sharpe_select",
         )
         sharpe_assets = sharpe_selection if sharpe_selection else all_sharpe_assets
-        daily_ret_sharpe = cum_returns[sharpe_assets].pct_change().dropna()
-        window = 252  # 1 year trading days
-        if len(daily_ret_sharpe) > window:
-            rolling_mean = daily_ret_sharpe.rolling(window).mean() * 252
-            rolling_std = daily_ret_sharpe.rolling(window).std() * np.sqrt(252)
-            rolling_sharpe = (rolling_mean / rolling_std).dropna()
+        rf_series = None
+        rf_label = "0% (risk-free rate unavailable)"
+        if (
+            indicators is not None
+            and not indicators.empty
+            and "DFF" in indicators.columns
+            and not indicators["DFF"].dropna().empty
+        ):
+            rf_series = indicators["DFF"]
+            rf_label = "Fed Funds (DFF)"
+        elif (
+            yields_us is not None
+            and not yields_us.empty
+            and "DTB4WK" in yields_us.columns
+            and not yields_us["DTB4WK"].dropna().empty
+        ):
+            rf_series = yields_us["DTB4WK"]
+            rf_label = "4W T-Bill (DTB4WK)"
+
+        rolling_sharpe = compute_rolling_sharpe(
+            cum_returns[sharpe_assets], rf_annual_pct=rf_series, window=252
+        )
+        if not rolling_sharpe.empty:
             rolling_sharpe = rolling_sharpe.loc[start_dt:end_dt]
 
             if not rolling_sharpe.empty:
@@ -112,7 +145,7 @@ def render(*, display_assets, selected_assets, selected_regime, futures_ts, cum_
                 )
                 st.plotly_chart(fig_sharpe, use_container_width=True)
                 st.caption(
-                    "Rolling 252-day (1Y) annualized Sharpe ratio. "
+                    f"Rolling 252-day (1Y) annualized Sharpe ratio (excess return over {rf_label}). "
                     "Values above 1 indicate strong risk-adjusted returns."
                 )
         else:

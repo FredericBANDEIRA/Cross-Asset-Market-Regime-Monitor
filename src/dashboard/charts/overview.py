@@ -3,6 +3,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 import pandas as pd
 from dashboard.config import REGIME_COLORS, PLOTLY_TEMPLATE, CORR_ASSETS
+from dashboard.core import compute_period_returns
 
 
 def render(*, cum_returns, macro_yoy, display_assets, start_dt, end_dt, selected_regime):
@@ -74,10 +75,14 @@ def render(*, cum_returns, macro_yoy, display_assets, start_dt, end_dt, selected
 
     # Performance Heatmap — sorted horizontal bar chart
     st.subheader("Asset Performance Heatmap")
-    if not display_assets.empty:
-        h_start = display_assets.index.min()
-        h_end = display_assets.index.max()
-        period_returns = (display_assets.loc[h_end] / display_assets.loc[h_start]) - 1
+    period_returns = compute_period_returns(
+        cum_returns,
+        start_dt=start_dt,
+        end_dt=end_dt,
+        macro_yoy=macro_yoy,
+        selected_regime=selected_regime,
+    )
+    if not period_returns.empty:
         period_returns = period_returns.sort_values(ascending=True)
 
         colors = ["#e74c3c" if r < 0 else "#2ecc71" for r in period_returns.values]

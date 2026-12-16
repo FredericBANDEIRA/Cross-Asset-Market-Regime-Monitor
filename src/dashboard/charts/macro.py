@@ -16,10 +16,11 @@ def render(*, macro_trends, vola, indicators, yields_us, macro_yoy, start_dt, en
         )
         if not macro_display.empty:
             macro_display = macro_display / macro_display.iloc[0] * 100  # rebase to 100
+        growth_col = "GDPC1" if "GDPC1" in macro_display.columns else "GDP"
         macro_display = macro_display.rename(
-            columns={"CPIAUCNS": "Inflation (CPI)", "GDP": "Growth (GDP)"}
+            columns={"CPIAUCNS": "Inflation (CPI)", growth_col: "Growth (Real GDP)"}
         )
-        # Dual y-axes so GDP (quarterly) isn't dwarfed by CPI (monthly)
+        # Dual y-axes so Real GDP (quarterly) isn't dwarfed by CPI (monthly)
         fig_macro = go.Figure()
         fig_macro.add_trace(
             go.Scatter(
@@ -33,8 +34,8 @@ def render(*, macro_trends, vola, indicators, yields_us, macro_yoy, start_dt, en
         fig_macro.add_trace(
             go.Scatter(
                 x=macro_display.index,
-                y=macro_display["Growth (GDP)"],
-                name="Growth (GDP)",
+                y=macro_display["Growth (Real GDP)"],
+                name="Growth (Real GDP)",
                 line=dict(color="#3498db", width=2),
                 yaxis="y2",
             )
@@ -46,7 +47,7 @@ def render(*, macro_trends, vola, indicators, yields_us, macro_yoy, start_dt, en
                 title=dict(text="CPI Index", font=dict(color="#e67e22")), side="left"
             ),
             yaxis2=dict(
-                title=dict(text="GDP Index", font=dict(color="#3498db")),
+                title=dict(text="Real GDP Index", font=dict(color="#3498db")),
                 side="right",
                 overlaying="y",
             ),
@@ -54,7 +55,7 @@ def render(*, macro_trends, vola, indicators, yields_us, macro_yoy, start_dt, en
         )
         st.plotly_chart(fig_macro, use_container_width=True)
         st.caption(
-            "Both series rebased to 100 at period start. GDP updates quarterly (stepped), CPI monthly."
+            "Both series rebased to 100 at period start. Real GDP (GDPC1) updates quarterly (stepped), CPI monthly."
         )
 
     with col2:
@@ -178,23 +179,24 @@ def render(*, macro_trends, vola, indicators, yields_us, macro_yoy, start_dt, en
                 )
                 st.plotly_chart(fig_ff, use_container_width=True)
 
-    # --- Regime Decomposition: GDP vs CPI YoY ---
+    # --- Regime Decomposition: Real GDP vs CPI YoY ---
     st.divider()
-    st.subheader("Regime Decomposition — Growth vs Inflation (YoY)")
-    decomp = macro_yoy.loc[start_dt:end_dt, ["GDP", "CPIAUCNS"]].copy()
+    st.subheader("Regime Decomposition — Real Growth vs Inflation (YoY)")
+    yoy_growth_col = "GDPC1" if "GDPC1" in macro_yoy.columns else "GDP"
+    decomp = macro_yoy.loc[start_dt:end_dt, [yoy_growth_col, "CPIAUCNS"]].copy()
     decomp = decomp * 100  # convert to percentage
     if not decomp.empty:
         dec_col1, dec_col2 = st.columns(2)
 
         with dec_col1:
-            st.subheader("GDP Growth (YoY)")
+            st.subheader("Real GDP Growth (YoY)")
             fig_gdp = go.Figure()
             fig_gdp.add_trace(
                 go.Scatter(
                     x=decomp.index,
-                    y=decomp["GDP"],
+                    y=decomp[yoy_growth_col],
                     mode="lines",
-                    name="GDP YoY",
+                    name="Real GDP YoY",
                     line=dict(color="#3498db", width=2),
                     fill="tozeroy",
                     fillcolor="rgba(52,152,219,0.1)",
@@ -205,7 +207,7 @@ def render(*, macro_trends, vola, indicators, yields_us, macro_yoy, start_dt, en
                 line_dash="dot",
                 line_color="white",
                 opacity=0.5,
-                annotation_text=f"High ({GROWTH_HIGH * 100:.0f}%)",
+                annotation_text=f"High ({GROWTH_HIGH * 100:.1f}%)",
                 annotation_position="bottom right",
             )
             fig_gdp.add_hline(
@@ -213,14 +215,14 @@ def render(*, macro_trends, vola, indicators, yields_us, macro_yoy, start_dt, en
                 line_dash="dot",
                 line_color="white",
                 opacity=0.5,
-                annotation_text=f"Low ({GROWTH_LOW * 100:.0f}%)",
+                annotation_text=f"Low ({GROWTH_LOW * 100:.1f}%)",
                 annotation_position="bottom right",
             )
             fig_gdp.update_layout(
                 template=PLOTLY_TEMPLATE,
                 height=300,
                 xaxis_title="",
-                yaxis_title="GDP YoY (%)",
+                yaxis_title="Real GDP YoY (%)",
                 showlegend=False,
             )
             st.plotly_chart(fig_gdp, use_container_width=True)

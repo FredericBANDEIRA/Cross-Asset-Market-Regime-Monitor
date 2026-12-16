@@ -28,12 +28,14 @@ It combines GDP and CPI data to classify the economy into five regimes, then ove
 The dashboard is organized into **5 tabs**, each focused on a different aspect of the market:
 
 ### 📊 Overview
+
 - **Regime Timeline** — Color-coded bar chart showing regime history (monthly resolution)
 - **Correlation Matrix** — Cross-asset daily return correlations for the selected period
 - **Performance Heatmap** — Ranked horizontal bar chart of all asset returns
 - **Regime Summary Stats** — Annualized average returns per asset under each regime
 
 ### 📈 Macro & Rates
+
 - **GDP vs CPI Trends** — Dual-axis chart with rebased growth and inflation indices
 - **VIX** — Volatility index with high-volatility zone highlighting
 - **Breakeven Inflation** — 10Y nominal minus TIPS yield, with the 2% Fed target reference
@@ -43,17 +45,20 @@ The dashboard is organized into **5 tabs**, each focused on a different aspect o
 - **Real Interest Rate** — 10Y nominal yield minus CPI YoY (financial conditions gauge)
 
 ### 🏦 Fixed Income
+
 - **Sovereign Yield Curves** — Interactive US Treasury, Eurozone AAA (~Germany), and Eurozone All (~France) curves with historical comparison (current, 3M ago, 1Y ago)
 - **10Y–2Y Spread** — Classic yield curve inversion indicator with NBER recession shading
 - **Term Premium** — Bar chart showing how each maturity point has shifted vs 1 year ago
 - **Real vs Nominal Yields** — 10Y TIPS vs nominal with breakeven gap visualization
 
 ### 💹 Equities & Commodities
+
 - **Cumulative Returns** — Rebased performance of selected assets
 - **Futures Term Structure** — Contango/backwardation for Gold, Crude Oil, Wheat, Dollar, S&P 500 (8-month forward curve)
 - **Rolling Sharpe Ratio** — 1-year rolling risk-adjusted returns with Sharpe = 1 reference line
 
 ### 💱 FX
+
 - **G10 FX Performance** — Rebased currency pair chart with period returns table
 - **FX Volatility** — 30-day rolling annualized volatility per currency
 - **Carry Indicator** — Short-term rate differentials vs USD (who pays you to hold?)
@@ -93,11 +98,11 @@ The regime is determined by where the US economy sits on a **growth × inflation
 
 ## 📡 Data Sources
 
-| Source | Data | Frequency | Method |
-|--------|------|-----------|--------|
-| **Yahoo Finance** | Asset prices, futures contracts, G10 FX rates | Daily | `yfinance` |
+| Source                           | Data                                                                            | Frequency       | Method                                    |
+| -------------------------------- | ------------------------------------------------------------------------------- | --------------- | ----------------------------------------- |
+| **Yahoo Finance**          | Asset prices, futures contracts, G10 FX rates                                   | Daily           | `yfinance`                              |
 | **FRED** (Federal Reserve) | GDP, CPI, VIX, US Treasury yields, Fed Funds, Baa spread, TIPS, G10 short rates | Daily / Monthly | Public CSV endpoint (no API key required) |
-| **ECB Data Portal** | Eurozone AAA & All-rated government bond yield curves | Daily | REST API |
+| **ECB Data Portal**        | Eurozone AAA & All-rated government bond yield curves                           | Daily           | REST API                                  |
 
 **Data is auto-refreshed daily at 6 AM UTC** via GitHub Actions, which runs the data pipeline and commits updated CSVs back to the repository.
 
@@ -105,14 +110,14 @@ The regime is determined by where the US economy sits on a **growth × inflation
 
 ## 📦 Assets Tracked (22)
 
-| Asset Class | Instruments |
-|-------------|-------------|
-| **US Equities** | S&P 500 (SPY), Nasdaq 100 (QQQ), Russell 2000 (IWM) |
+| Asset Class                      | Instruments                                           |
+| -------------------------------- | ----------------------------------------------------- |
+| **US Equities**            | S&P 500 (SPY), Nasdaq 100 (QQQ), Russell 2000 (IWM)   |
 | **International Equities** | CAC 40, FTSE 100, DAX, Nikkei 225, MSCI EAFE, MSCI EM |
-| **Fixed Income** | US Nominal Bonds (TLT), TIPS (TIP) |
-| **Commodities** | Gold, Silver, Crude Oil, Natural Gas, Copper, Wheat |
-| **FX (G10 vs USD)** | EUR, GBP, JPY, CHF, AUD, NZD, CAD, NOK, SEK |
-| **Other** | Dollar Index (DXY) |
+| **Fixed Income**           | US Nominal Bonds (TLT), TIPS (TIP)                    |
+| **Commodities**            | Gold, Silver, Crude Oil, Natural Gas, Copper, Wheat   |
+| **FX (G10 vs USD)**        | EUR, GBP, JPY, CHF, AUD, NZD, CAD, NOK, SEK           |
+| **Other**                  | Dollar Index (DXY)                                    |
 
 ---
 
@@ -211,14 +216,14 @@ Cross-Asset-Market-Regime-Monitor/
 
 All configuration is centralized in [`src/dashboard/config.py`](src/dashboard/config.py):
 
-| Setting | Description | Default |
-|---------|-------------|---------|
-| `GROWTH_HIGH` | GDP YoY threshold for "strong growth" | 4% |
-| `GROWTH_LOW` | GDP YoY threshold for "weak growth" | 2% |
-| `INFLATION_HIGH` | CPI YoY threshold for "high inflation" | 3% |
-| `INFLATION_LOW` | CPI YoY threshold for "moderate inflation" | 2.5% |
-| `START_DATE` | Historical data start date | 2000-01-01 |
-| `PLOTLY_TEMPLATE` | Chart theme | `plotly_dark` |
+| Setting             | Description                                | Default         |
+| ------------------- | ------------------------------------------ | --------------- |
+| `GROWTH_HIGH`     | GDP YoY threshold for "strong growth"      | 4%              |
+| `GROWTH_LOW`      | GDP YoY threshold for "weak growth"        | 2%              |
+| `INFLATION_HIGH`  | CPI YoY threshold for "high inflation"     | 3%              |
+| `INFLATION_LOW`   | CPI YoY threshold for "moderate inflation" | 2.5%            |
+| `START_DATE`      | Historical data start date                 | 2000-01-01      |
+| `PLOTLY_TEMPLATE` | Chart theme                                | `plotly_dark` |
 
 ---
 

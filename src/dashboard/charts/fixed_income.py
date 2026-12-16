@@ -117,9 +117,9 @@ def render(*, yields_us, ecb_aaa, ecb_all, indicators, start_dt, end_dt):
                 "Yield curve inversion (red) has historically preceded recessions."
             )
 
-    # --- Term Premium Estimate ---
+    # --- 1Y Yield Curve Shift ---
     st.divider()
-    st.subheader("Term Premium Estimate (Current vs 1Y Ago Curve)")
+    st.subheader("1Y Yield Curve Shift (pp)")
     if not yields_us.empty:
         latest_date = yields_us.index[-1]
         one_year_ago = latest_date - timedelta(days=365)
@@ -127,33 +127,76 @@ def render(*, yields_us, ecb_aaa, ecb_all, indicators, start_dt, end_dt):
         if pd.notna(nearest_1y):
             current_curve = yields_us.loc[latest_date]
             past_curve = yields_us.loc[nearest_1y]
-            tp_diff = (current_curve - past_curve).rename(US_MATURITY_MAP)
-            tp_diff = tp_diff.sort_index()
+            shift_diff = (current_curve - past_curve).rename(US_MATURITY_MAP)
+            shift_diff = shift_diff.sort_index()
 
-            colors = ["#2ecc71" if v >= 0 else "#e74c3c" for v in tp_diff.values]
-            fig_tp = go.Figure(
+            colors = ["#2ecc71" if v >= 0 else "#e74c3c" for v in shift_diff.values]
+            fig_shift = go.Figure(
                 go.Bar(
-                    x=[f"{m}Y" if m >= 1 else f"{int(m * 12)}M" for m in tp_diff.index],
-                    y=tp_diff.values,
+                    x=[f"{m}Y" if m >= 1 else f"{int(m * 12)}M" for m in shift_diff.index],
+                    y=shift_diff.values,
                     marker_color=colors,
-                    text=[f"{v:+.2f}" for v in tp_diff.values],
+                    text=[f"{v:+.2f}" for v in shift_diff.values],
                     textposition="outside",
                 )
             )
-            fig_tp.add_hline(y=0, line_dash="dash", line_color="white", opacity=0.4)
-            fig_tp.update_layout(
+            fig_shift.add_hline(y=0, line_dash="dash", line_color="white", opacity=0.4)
+            fig_shift.update_layout(
                 template=PLOTLY_TEMPLATE,
                 height=300,
                 xaxis_title="Maturity",
                 yaxis_title="Yield Change (pp)",
                 showlegend=False,
             )
+            st.plotly_chart(fig_shift, use_container_width=True)
+            st.caption(
+                f"Yield change across maturities between current curve ({latest_date.strftime('%Y-%m-%d')}) "
+                f"and 1Y ago ({nearest_1y.strftime('%Y-%m-%d')}). "
+                "Positive = yields have risen over the past year."
+            )
+
+    # --- US 10Y Term Premium (Kim–Wright, FRED THREEFYTP10) ---
+    st.divider()
+    st.subheader("US 10Y Term Premium (Kim–Wright)")
+    if (
+        not indicators.empty
+        and "THREEFYTP10" in indicators.columns
+        and not indicators["THREEFYTP10"].dropna().empty
+    ):
+        tp_10y = indicators.loc[start_dt:end_dt, "THREEFYTP10"].dropna()
+        if not tp_10y.empty:
+            fig_tp = go.Figure()
+            fig_tp.add_trace(
+                go.Scatter(
+                    x=tp_10y.index,
+                    y=tp_10y.values,
+                    mode="lines",
+                    name="10Y Term Premium",
+                    line=dict(color="#1abc9c", width=1.8),
+                    fill="tozeroy",
+                    fillcolor="rgba(26,188,156,0.12)",
+                )
+            )
+            fig_tp.add_hline(y=0, line_dash="dash", line_color="white", opacity=0.4)
+            fig_tp.update_layout(
+                template=PLOTLY_TEMPLATE,
+                height=300,
+                xaxis_title="",
+                yaxis_title="Term Premium (%)",
+                showlegend=False,
+            )
             st.plotly_chart(fig_tp, use_container_width=True)
             st.caption(
-                f"Difference between current yield curve ({latest_date.strftime('%Y-%m-%d')}) "
-                f"and 1Y ago ({nearest_1y.strftime('%Y-%m-%d')}). "
-                "Positive = yields have risen (term premium widened)."
+                "Federal Reserve Kim–Wright 10Y Treasury term premium (FRED: THREEFYTP10) — "
+                "the extra yield investors demand for duration risk beyond expected short-term rates."
             )
+        else:
+            st.info("No 10Y term premium observations in the selected date range.")
+    else:
+        st.info(
+            "10Y Term Premium (THREEFYTP10) not yet in `macro_indicators.parquet`. "
+            "Run data collection to fetch it."
+        )
 
     # --- Real Yield Curve (TIPS vs Nominal) — promoted as key indicator ---
     st.divider()

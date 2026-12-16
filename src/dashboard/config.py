@@ -20,9 +20,9 @@ DATA_DIR = (
 # ---------------------
 # Regime Classification Thresholds (YoY rates)
 # ---------------------
-# Calibrated on actual US data: GDP YoY median ~4.5%, CPI YoY median ~2.3%
-GROWTH_HIGH = 0.04  # GDP YoY above 4% = strong growth
-GROWTH_LOW = 0.02  # GDP YoY below 2% = weak growth
+# Calibrated on US Real GDP (GDPC1) YoY (median ~2.2%) and CPI YoY (median ~2.3%)
+GROWTH_HIGH = 0.025  # Real GDP YoY above 2.5% = strong growth (above trend)
+GROWTH_LOW = 0.01  # Real GDP YoY at/below 1.0% = weak growth (stall speed)
 INFLATION_HIGH = 0.03  # CPI YoY above 3% = high inflation
 INFLATION_LOW = 0.025  # CPI YoY below 2.5% = moderate/low inflation
 
@@ -80,6 +80,12 @@ G10_FX = {
     "USDNOK=X": "NOK",
     "USDSEK=X": "SEK",
 }
+
+# Quote conventions for raw Yahoo Finance G10_FX spot series:
+# USD-quote: USD per 1 foreign unit (higher = foreign currency stronger)
+# USD-base:  foreign units per 1 USD (higher = USD stronger / foreign weaker)
+USD_QUOTE_CURRENCIES = frozenset({"EUR", "GBP", "AUD", "NZD"})
+USD_BASE_CURRENCIES = frozenset({"JPY", "CHF", "CAD", "NOK", "SEK"})
 
 # G10 short-term interest rates (FRED) — for carry indicator
 # Policy / interbank rates; best available proxies

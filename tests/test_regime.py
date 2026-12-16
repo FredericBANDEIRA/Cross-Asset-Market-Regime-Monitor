@@ -18,38 +18,38 @@ from dashboard.config import (
 
 
 def test_goldilocks():
-    """High growth + low inflation → Goldilocks."""
-    row = {"GDP": 0.05, "CPIAUCNS": 0.02}
+    """High real growth (>2.5%) + low inflation (<2.5%) → Goldilocks."""
+    row = {"GDPC1": 0.035, "CPIAUCNS": 0.02}
     assert classify_regime(row) == "Goldilocks"
 
 
 def test_overheating_high_growth():
-    """High growth + high inflation → Overheating."""
-    row = {"GDP": 0.05, "CPIAUCNS": 0.04}
+    """High real growth + high inflation → Overheating."""
+    row = {"GDPC1": 0.035, "CPIAUCNS": 0.04}
     assert classify_regime(row) == "Overheating"
 
 
 def test_overheating_moderate_growth():
-    """Moderate growth + moderate inflation → Overheating."""
-    row = {"GDP": 0.03, "CPIAUCNS": 0.026}
+    """Moderate real growth (1.0-2.5%) + moderate inflation (>=2.5%) → Overheating."""
+    row = {"GDPC1": 0.018, "CPIAUCNS": 0.026}
     assert classify_regime(row) == "Overheating"
 
 
 def test_stagflation():
-    """Low growth + high inflation → Stagflation."""
-    row = {"GDP": 0.01, "CPIAUCNS": 0.04}
+    """Low real growth (<=1.0%) + high inflation (>=3.0%) → Stagflation."""
+    row = {"GDPC1": 0.005, "CPIAUCNS": 0.04}
     assert classify_regime(row) == "Stagflation"
 
 
 def test_reflation():
-    """Moderate growth + low inflation → Reflation."""
-    row = {"GDP": 0.03, "CPIAUCNS": 0.02}
+    """Moderate real growth (1.0-2.5%) + low inflation (<2.5%) → Reflation."""
+    row = {"GDPC1": 0.018, "CPIAUCNS": 0.02}
     assert classify_regime(row) == "Reflation"
 
 
 def test_deflation():
-    """Low growth + low inflation → Deflation."""
-    row = {"GDP": 0.01, "CPIAUCNS": 0.02}
+    """Low real growth (<=1.0%) + low inflation (<3.0%) → Deflation."""
+    row = {"GDPC1": 0.005, "CPIAUCNS": 0.02}
     assert classify_regime(row) == "Deflation"
 
 
@@ -57,32 +57,38 @@ def test_deflation():
 
 
 def test_boundary_goldilocks_growth():
-    """GDP exactly at GROWTH_HIGH should NOT be Goldilocks (requires >)."""
-    row = {"GDP": GROWTH_HIGH, "CPIAUCNS": 0.02}
+    """Real GDP exactly at GROWTH_HIGH should NOT be Goldilocks (requires >)."""
+    row = {"GDPC1": GROWTH_HIGH, "CPIAUCNS": 0.02}
     assert classify_regime(row) != "Goldilocks"
 
 
 def test_boundary_stagflation_inflation():
-    """CPI exactly at INFLATION_HIGH with low growth → Stagflation."""
-    row = {"GDP": 0.01, "CPIAUCNS": INFLATION_HIGH}
+    """CPI exactly at INFLATION_HIGH with weak real growth → Stagflation."""
+    row = {"GDPC1": 0.005, "CPIAUCNS": INFLATION_HIGH}
     assert classify_regime(row) == "Stagflation"
 
 
 def test_missing_keys_defaults_to_zero():
-    """Missing GDP/CPI keys should default to 0 → Deflation."""
+    """Missing GDPC1/CPI keys should default to 0 → Deflation."""
     row = {}
     assert classify_regime(row) == "Deflation"
+
+
+def test_legacy_nominal_gdp_key_fallback():
+    """Fallback to legacy 'GDP' key when 'GDPC1' is absent."""
+    row = {"GDP": 0.035, "CPIAUCNS": 0.02}
+    assert classify_regime(row) == "Goldilocks"
 
 
 def test_all_regimes_covered():
     """Ensure we have at least one test for each of the 5 regimes."""
     regimes = set()
     test_cases = [
-        {"GDP": 0.05, "CPIAUCNS": 0.02},  # Goldilocks
-        {"GDP": 0.03, "CPIAUCNS": 0.026},  # Overheating
-        {"GDP": 0.01, "CPIAUCNS": 0.04},  # Stagflation
-        {"GDP": 0.03, "CPIAUCNS": 0.02},  # Reflation
-        {"GDP": 0.01, "CPIAUCNS": 0.02},  # Deflation
+        {"GDPC1": 0.035, "CPIAUCNS": 0.02},  # Goldilocks
+        {"GDPC1": 0.018, "CPIAUCNS": 0.026},  # Overheating
+        {"GDPC1": 0.005, "CPIAUCNS": 0.04},  # Stagflation
+        {"GDPC1": 0.018, "CPIAUCNS": 0.02},  # Reflation
+        {"GDPC1": 0.005, "CPIAUCNS": 0.02},  # Deflation
     ]
     for case in test_cases:
         regimes.add(classify_regime(case))
@@ -95,38 +101,38 @@ def test_all_regimes_covered():
 
 
 def test_moderate_growth_moderate_inflation():
-    """GDP 2-4% + CPI 2.5-3% → Overheating (moderate growth, rising prices)."""
-    row = {"GDP": 0.03, "CPIAUCNS": 0.028}
+    """Real GDP 1.0-2.5% + CPI 2.5-3.0% → Overheating (moderate growth, rising prices)."""
+    row = {"GDPC1": 0.018, "CPIAUCNS": 0.028}
     assert classify_regime(row) == "Overheating"
 
 
 def test_weak_growth_moderate_inflation():
-    """GDP ≤ 2% + CPI 2.5-3% (below INFLATION_HIGH) → Deflation."""
-    row = {"GDP": 0.015, "CPIAUCNS": 0.028}
+    """Real GDP <= 1.0% + CPI 2.5-3.0% (below INFLATION_HIGH) → Deflation."""
+    row = {"GDPC1": 0.005, "CPIAUCNS": 0.028}
     assert classify_regime(row) == "Deflation"
 
 
 def test_weak_growth_at_inflation_boundary():
-    """GDP ≤ 2% + CPI exactly at INFLATION_HIGH → Stagflation."""
-    row = {"GDP": 0.015, "CPIAUCNS": INFLATION_HIGH}
+    """Real GDP <= 1.0% + CPI exactly at INFLATION_HIGH → Stagflation."""
+    row = {"GDPC1": 0.005, "CPIAUCNS": INFLATION_HIGH}
     assert classify_regime(row) == "Stagflation"
 
 
 def test_high_growth_at_inflation_boundary():
-    """GDP > 4% + CPI exactly at INFLATION_LOW → Overheating."""
-    row = {"GDP": 0.05, "CPIAUCNS": INFLATION_LOW}
+    """Real GDP > 2.5% + CPI exactly at INFLATION_LOW → Overheating."""
+    row = {"GDPC1": 0.035, "CPIAUCNS": INFLATION_LOW}
     assert classify_regime(row) == "Overheating"
 
 
 def test_growth_at_low_boundary_low_inflation():
-    """GDP exactly at GROWTH_LOW + low CPI → Deflation (≤ boundary)."""
-    row = {"GDP": GROWTH_LOW, "CPIAUCNS": 0.01}
+    """Real GDP exactly at GROWTH_LOW + low CPI → Deflation (<= boundary)."""
+    row = {"GDPC1": GROWTH_LOW, "CPIAUCNS": 0.01}
     assert classify_regime(row) == "Deflation"
 
 
 def test_growth_just_above_low_boundary():
-    """GDP just above GROWTH_LOW + low CPI → Reflation."""
-    row = {"GDP": GROWTH_LOW + 0.001, "CPIAUCNS": 0.01}
+    """Real GDP just above GROWTH_LOW + low CPI → Reflation."""
+    row = {"GDPC1": GROWTH_LOW + 0.001, "CPIAUCNS": 0.01}
     assert classify_regime(row) == "Reflation"
 
 
@@ -136,27 +142,27 @@ def test_growth_just_above_low_boundary():
 @pytest.mark.parametrize(
     "gdp, cpi, expected",
     [
-        # Strong growth zone
-        (0.06, 0.01, "Goldilocks"),
-        (0.06, 0.024, "Goldilocks"),
-        (0.06, 0.025, "Overheating"),
-        (0.06, 0.04, "Overheating"),
-        # Moderate growth zone
-        (0.03, 0.01, "Reflation"),
-        (0.03, 0.024, "Reflation"),
-        (0.03, 0.025, "Overheating"),
-        (0.03, 0.04, "Overheating"),
-        # Weak growth zone
-        (0.01, 0.01, "Deflation"),
-        (0.01, 0.029, "Deflation"),
-        (0.01, 0.03, "Stagflation"),
-        (0.01, 0.05, "Stagflation"),
+        # Strong real growth zone (> 2.5%)
+        (0.035, 0.01, "Goldilocks"),
+        (0.035, 0.024, "Goldilocks"),
+        (0.035, 0.025, "Overheating"),
+        (0.035, 0.04, "Overheating"),
+        # Moderate real growth zone (1.0% - 2.5%)
+        (0.018, 0.01, "Reflation"),
+        (0.018, 0.024, "Reflation"),
+        (0.018, 0.025, "Overheating"),
+        (0.018, 0.04, "Overheating"),
+        # Weak real growth zone (<= 1.0%)
+        (0.005, 0.01, "Deflation"),
+        (0.005, 0.029, "Deflation"),
+        (0.005, 0.03, "Stagflation"),
+        (0.005, 0.05, "Stagflation"),
         # Negative values
         (-0.01, -0.01, "Deflation"),
         (-0.01, 0.05, "Stagflation"),
     ],
 )
 def test_regime_parametrized(gdp, cpi, expected):
-    """Sweep GDP/CPI combinations to ensure full decision-tree coverage."""
-    row = {"GDP": gdp, "CPIAUCNS": cpi}
+    """Sweep Real GDP/CPI combinations to ensure full decision-tree coverage."""
+    row = {"GDPC1": gdp, "CPIAUCNS": cpi}
     assert classify_regime(row) == expected

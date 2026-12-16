@@ -329,7 +329,7 @@ def run_pipeline():
 
     # B. Macro & Volatility - SAVE RAW DATA
     logger.info("=== Fetching macro data ===")
-    macro_series = {"CPIAUCNS": "Inflation", "GDP": "Growth"}
+    macro_series = {"CPIAUCNS": "Inflation", "GDPC1": "Real Growth"}
     macro_data = fetch_data(list(macro_series.keys()), source="fred")
     
     # Fetch VIX from Yahoo Finance instead of FRED due to FRED API instability
@@ -374,9 +374,9 @@ def run_pipeline():
             df.to_parquet(DATA_DIR / f"ecb_yields_{safe_name}.parquet")
         logger.info("ECB %s: %d rows saved", label, len(df))
 
-    # F. Macro Indicators (Fed Funds, Credit Spread, Breakeven Inflation)
+    # F. Macro Indicators (Fed Funds, Credit Spread, TIPS Real Yield, 10Y Term Premium)
     logger.info("=== Fetching macro indicators ===")
-    indicator_tickers = ["DFF", "BAA10Y", "DFII10"]
+    indicator_tickers = ["DFF", "BAA10Y", "DFII10", "THREEFYTP10"]
     indicators = fetch_data(indicator_tickers, source="fred")
     if not indicators.empty:
         indicators.ffill().to_parquet(DATA_DIR / "macro_indicators.parquet")
@@ -424,7 +424,7 @@ def run_pipeline_quick():
 
     # B. Macro & VIX (2 FRED series + 1 Yahoo ticker)
     logger.info("=== Fetching macro data ===")
-    macro_series = {"CPIAUCNS": "Inflation", "GDP": "Growth"}
+    macro_series = {"CPIAUCNS": "Inflation", "GDPC1": "Real Growth"}
     macro_data = fetch_data(list(macro_series.keys()), source="fred")
     vix_data = fetch_data({"^VIX": "VIXCLS"}, source="yahoo")
     if not vix_data.empty:

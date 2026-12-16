@@ -4,14 +4,17 @@ import plotly.graph_objects as go
 import pandas as pd
 import numpy as np
 from dashboard.config import PLOTLY_TEMPLATE, DXY_WEIGHTS
+from dashboard.core import compute_dxy_contributions, normalize_fx_to_usd_per_unit
 
 
 def render(*, fx_rates, short_rates, start_dt, end_dt):
     """Render the FX tab contents."""
     if not fx_rates.empty:
+        fx_vs_usd = normalize_fx_to_usd_per_unit(fx_rates)
+
         # --- FX Performance Chart + Period Returns Table ---
-        st.subheader("G10 FX Performance (Rebased to 1.0)")
-        fx_period = fx_rates.loc[start_dt:end_dt]
+        st.subheader("G10 FX Performance vs USD (Rebased to 1.0)")
+        fx_period = fx_vs_usd.loc[start_dt:end_dt]
         if not fx_period.empty and len(fx_period) > 1:
             # Period returns summary table
             fx_pct = ((fx_period.iloc[-1] / fx_period.iloc[0]) - 1) * 100
@@ -48,14 +51,14 @@ def render(*, fx_rates, short_rates, start_dt, end_dt):
             )
             st.plotly_chart(fig_fx_perf, use_container_width=True)
             st.caption(
-                "Each G10 currency pair rebased to 1.0 at the start of the selected period. "
-                "Values above 1.0 indicate appreciation vs USD (or USD depreciation for USD-base pairs)."
+                "Each G10 currency rebased to 1.0 at the start of the selected period "
+                "(USD-base pairs inverted so values above 1.0 always indicate appreciation vs USD)."
             )
 
         # --- FX Volatility ---
         st.divider()
         st.subheader("FX Volatility (30-Day Rolling Std)")
-        fx_daily_ret = fx_rates.pct_change().dropna()
+        fx_daily_ret = fx_vs_usd.pct_change().dropna()
         fx_vol = (
             fx_daily_ret.rolling(30).std().dropna() * np.sqrt(252) * 100
         )  # annualized %
@@ -142,76 +145,50 @@ def render(*, fx_rates, short_rates, start_dt, end_dt):
         # --- DXY Components ---
         st.divider()
         st.subheader("DXY Components — Currency Contribution to Dollar Strength")
-        # For USD-quote pairs (EUR, GBP), a rise = USD weakens
-        # For USD-base pairs (JPY, CAD, SEK, CHF), a rise = USD strengthens
-        usd_quote_set = {"EUR", "GBP"}
-        dxy_ccys = [c for c in DXY_WEIGHTS if c in fx_rates.columns]
-        if dxy_ccys:
-            fx_period_dxy = fx_rates[dxy_ccys].loc[start_dt:end_dt]
-            if len(fx_period_dxy) > 1:
-                pct_change_total = (
-                    fx_period_dxy.iloc[-1] / fx_period_dxy.iloc[0] - 1
-                ) * 100
-                contributions = {}
-                for ccy in dxy_ccys:
-                    w = DXY_WEIGHTS[ccy]
-                    chg = pct_change_total[ccy]
-                    # For USD-quote pairs, USD strengthens when pair falls
-                    if ccy in usd_quote_set:
-                        contributions[ccy] = -chg * w  # invert: pair down = USD up
-                    else:
-                        contributions[ccy] = chg * w  # pair up = USD up
-
-                contrib_s = pd.Series(contributions).sort_values()
-                colors_dxy = [
-                    "#e74c3c" if v < 0 else "#2ecc71" for v in contrib_s.values
-                ]
-                fig_dxy = go.Figure(
-                    go.Bar(
-                        x=contrib_s.values,
-                        y=[
-                            f"{c} ({DXY_WEIGHTS[c] * 100:.1f}%)"
-                            for c in contrib_s.index
-                        ],
-                        orientation="h",
-                        marker_color=colors_dxy,
-                        text=[f"{v:+.2f}%" for v in contrib_s.values],
-                        textposition="outside",
-                    )
+        contrib_s = compute_dxy_contributions(
+            fx_rates, start_dt=start_dt, end_dt=end_dt
+        )
+        if not contrib_s.empty:
+            colors_dxy = [
+                "#e74c3c" if v < 0 else "#2ecc71" for v in contrib_s.values
+            ]
+            fig_dxy = go.Figure(
+                go.Bar(
+                    x=contrib_s.values,
+                    y=[
+                        f"{c} ({DXY_WEIGHTS[c] * 100:.1f}%)"
+                        for c in contrib_s.index
+                    ],
+                    orientation="h",
+                    marker_color=colors_dxy,
+                    text=[f"{v:+.2f}%" for v in contrib_s.values],
+                    textposition="outside",
                 )
-                total_dxy_chg = sum(contributions.values())
-                fig_dxy.add_vline(
-                    x=0, line_dash="dash", line_color="white", opacity=0.4
-                )
-                fig_dxy.update_layout(
-                    template=PLOTLY_TEMPLATE,
-                    height=300,
-                    xaxis_title="Contribution to DXY Move (%)",
-                    yaxis_title="",
-                    showlegend=False,
-                    title=f"Estimated DXY Contribution ({total_dxy_chg:+.2f}% total)",
-                )
-                st.plotly_chart(fig_dxy, use_container_width=True)
-                st.caption(
-                    "Weighted contribution of each currency to the Dollar Index (DXY) move. "
-                    "Green = strengthens USD, Red = weakens USD. "
-                    "Weights in parentheses are the official ICE DXY basket weights."
-                )
+            )
+            total_log_pct = contrib_s.sum()
+            total_geom_pct = (np.exp(total_log_pct / 100.0) - 1.0) * 100.0
+            fig_dxy.add_vline(
+                x=0, line_dash="dash", line_color="white", opacity=0.4
+            )
+            fig_dxy.update_layout(
+                template=PLOTLY_TEMPLATE,
+                height=300,
+                xaxis_title="Log-Return Contribution to DXY (%)",
+                yaxis_title="",
+                showlegend=False,
+                title=f"DXY Attribution ({total_geom_pct:+.2f}% total, {total_log_pct:+.2f}% log)",
+            )
+            st.plotly_chart(fig_dxy, use_container_width=True)
+            st.caption(
+                "Exact geometric log-return contribution (w × ln(P_t/P_0)) of each currency to DXY. "
+                "Green = strengthens USD, Red = weakens USD. "
+                "Weights in parentheses are the official ICE DXY basket weights."
+            )
 
         # --- Cross Rates Matrix ---
         st.divider()
         st.subheader("G10 FX Cross Rates")
-        latest_fx = fx_rates.iloc[-1].to_dict()
-
-        usd_quote = {"EUR", "GBP", "AUD", "NZD"}
-        usd_base = {"JPY", "CHF", "CAD", "NOK", "SEK"}
-
-        usd_per_unit = {"USD": 1.0}
-        for ccy, rate in latest_fx.items():
-            if ccy in usd_quote:
-                usd_per_unit[ccy] = rate
-            elif ccy in usd_base:
-                usd_per_unit[ccy] = 1.0 / rate
+        usd_per_unit = {"USD": 1.0, **fx_vs_usd.iloc[-1].to_dict()}
 
         currencies = list(usd_per_unit.keys())
         cross_matrix = pd.DataFrame(index=currencies, columns=currencies, dtype=float)

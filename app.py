@@ -3,7 +3,7 @@ import pandas as pd
 from datetime import timedelta
 
 from dashboard.config import REGIME_COLORS
-from dashboard.core import load_and_clean_data
+from dashboard.core import compute_regime_cumulative_returns, load_and_clean_data
 from dashboard.charts import overview, macro, fixed_income, equities, fx
 
 # -----------------------------
@@ -195,11 +195,13 @@ with st.sidebar:
     st.caption("v1.0 · Cross-Asset Market Regime Monitor")
 
 # Final Filtering Logic for Performance Section
-if selected_regime != "All":
-    regime_dates = macro_yoy[macro_yoy["Regime"] == selected_regime].index
-    display_assets = cum_returns.loc[cum_returns.index.isin(regime_dates)]
-else:
-    display_assets = cum_returns.loc[start_dt:end_dt]
+display_assets = compute_regime_cumulative_returns(
+    cum_returns,
+    start_dt=start_dt,
+    end_dt=end_dt,
+    macro_yoy=macro_yoy,
+    selected_regime=selected_regime,
+)
 
 # -----------------------------
 # 4. KPI Cards & Regime Badge
@@ -343,7 +345,9 @@ with tab_eq:
         futures_ts=futures_ts,
         cum_returns=cum_returns,
         start_dt=start_dt,
-        end_dt=end_dt
+        end_dt=end_dt,
+        indicators=indicators,
+        yields_us=yields_us,
     )
 
 # ═══════════════════════════════════════════════════════
